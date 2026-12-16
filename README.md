@@ -46,3 +46,7 @@ curl -fsS http://localhost:8065/api/v4/system/ping
 ## Проверка журнала
 
 В GitHub Actions откройте задание **migrate**. На первом этапе в свежем окружении выводятся версия 9.5.0, время импорта, четыре исходных сообщения и версия 12.0.1. Во втором этапе должны появиться строки `SKIP backup`, `PASS: 4/4 posts` и `PASS: backup, marker and pgloader log unchanged`. Сводка проверок выводится во вкладке Summary.
+
+[Первый успешный запуск в GitHub Actions](https://github.com/Dunken65/mattermost-migration/actions/runs/49887783021)
+
+Для проверки идемпотентности сравниваются также контрольные суммы файла control.json с исходными идентификаторами и хешем аватара. Этот файл остаётся вне репозитория.

@@ -48,10 +48,10 @@ jobs:
           set -euo pipefail
           dir="${MM_STATE:-$HOME/.local/state/mm-p4}"
           test -s "$dir/.migration_completed"
-          before=$(sha256sum "$dir"/mattermost_mysql_backup_*.sql.gz "$dir/.migration_completed" "$dir/loader.log")
+          before=$(sha256sum "$dir"/mattermost_mysql_backup_*.sql.gz "$dir/.migration_completed" "$dir/loader.log" "$dir/control.json")
           bash migrate.sh | tee "$RUNNER_TEMP/mm-repeat.log"
           grep -q 'SKIP backup, pgloader' "$RUNNER_TEMP/mm-repeat.log"
-          after=$(sha256sum "$dir"/mattermost_mysql_backup_*.sql.gz "$dir/.migration_completed" "$dir/loader.log")
+          after=$(sha256sum "$dir"/mattermost_mysql_backup_*.sql.gz "$dir/.migration_completed" "$dir/loader.log" "$dir/control.json")
           test "$before" = "$after"
           echo "PASS: backup, marker and pgloader log unchanged"
       - name: Summarize verified deployment
@@ -62,5 +62,5 @@ jobs:
             echo '~~~text'
             grep -E 'SKIP backup|HTTP 200|PASS:|PostgreSQL [0-9]|MySQL container absent' "$RUNNER_TEMP/mm-repeat.log"
             echo '~~~'
-            echo 'SHA-256 совпадает для резервной копии, маркера и журнала pgloader.'
+            echo 'SHA-256 совпадает для резервной копии, маркера журнала pgloader и control.json.'
           } >> "$GITHUB_STEP_SUMMARY"
