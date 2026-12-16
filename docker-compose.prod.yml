@@ -1,0 +1,37 @@
+name: mm-p4
+services:
+  mattermost:
+    image: ${MM12_IMAGE:-mattermost/mattermost-team-edition:12.0.1}
+    ports: ["127.0.0.1:8065:8065"]
+    environment:
+      MM_SQLSETTINGS_DRIVERNAME: postgres
+      MM_SQLSETTINGS_DATASOURCE: "postgres://mmuser:${DB_POSTGRES_PASSWORD:?}@db-postgres:5432/mattermost?sslmode=disable&connect_timeout=15"
+      MM_SERVICESETTINGS_SITEURL: http://localhost:8065
+      MM_PLUGINSETTINGS_ENABLE: "false"
+      MM_LOGSETTINGS_ENABLEFILE: "false"
+      MM_LOGSETTINGS_ENABLEDIAGNOSTICS: "false"
+      MM_SERVICESETTINGS_ENABLEONBOARDINGFLOW: "false"
+      MM_TEAMSETTINGS_ENABLEOPENSERVER: "false"
+      MM_SERVICESETTINGS_ENABLELOCALMODE: "true"
+    volumes: [mattermost_data:/mattermost/data]
+    depends_on:
+      db-postgres:
+        condition: service_healthy
+  db-postgres:
+    image: ${PG_IMAGE:-postgres:15-alpine}
+    environment:
+      POSTGRES_USER: mmuser
+      POSTGRES_DB: mattermost
+      POSTGRES_PASSWORD: ${DB_POSTGRES_PASSWORD:?}
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U mmuser -d mattermost"]
+      interval: 3s
+      timeout: 5s
+      retries: 50
+networks:
+  default:
+    driver: bridge
+volumes:
+  mattermost_data:
+  postgres_data:

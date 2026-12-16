@@ -1,0 +1,56 @@
+name: Mattermost migration
+on:
+  push:
+    branches: [migration]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mattermost-practice-4
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    # MM_SELF_HOSTED=true для постоянного стенда с Docker и отдельным раннером.
+    runs-on: ${{ vars.MM_SELF_HOSTED == 'true' && 'self-hosted' || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      DB_MYSQL_ROOT_PASSWORD: ${{ secrets.DB_MYSQL_ROOT_PASSWORD }}
+      DB_MYSQL_USER_PASSWORD: ${{ secrets.DB_MYSQL_USER_PASSWORD }}
+      DB_POSTGRES_PASSWORD: ${{ secrets.DB_POSTGRES_PASSWORD }}
+      MM_ADMIN_PASSWORD: ${{ secrets.MM_ADMIN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure isolated test credentials
+        shell: bash
+        env:
+          PERSISTENT: ${{ vars.MM_SELF_HOSTED }}
+        run: |
+          set -eu
+          for key in DB_MYSQL_ROOT_PASSWORD DB_MYSQL_USER_PASSWORD DB_POSTGRES_PASSWORD MM_ADMIN_PASSWORD; do
+            if [[ -z "${!key}" ]]; then
+              if [[ "$PERSISTENT" == true ]]; then echo "Missing required secret $key"; exit 1; fi
+              echo "$key uses a temporary password on this disposable runner"
+              value="Aa9$(openssl rand -hex 18)"
+              echo "::add-mask::$value"
+              echo "$key=$value" >> "$GITHUB_ENV"
+            else
+              echo "$key supplied via secrets"
+            fi
+          done
+      - name: Check marker, migrate if necessary and verify Mattermost
+        run: bash migrate.sh
+      - name: Repeat deployment and verify idempotence
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="${MM_STATE:-$HOME/.local/state/mm-p4}"
+          test -s "$dir/.migration_completed"
+          before=$(sha256sum "$dir"/mattermost_mysql_backup_*.sql.gz "$dir/.migration_completed" "$dir/loader.log")
+          bash migrate.sh | tee "$RUNNER_TEMP/mm-repeat.log"
+          grep -q 'SKIP backup, pgloader' "$RUNNER_TEMP/mm-repeat.log"
+          after=$(sha256sum "$dir"/mattermost_mysql_backup_*.sql.gz "$dir/.migration_completed" "$dir/loader.log")
+          test "$before" = "$after"
+          echo "PASS: backup, marker and pgloader log unchanged"

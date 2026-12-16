@@ -1,0 +1,9 @@
+.env*
+*.sql.gz
+*.dump
+*.log
+*.load
+state/
+.migration_completed
+*.bak
+__pycache__/

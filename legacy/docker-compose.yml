@@ -1,0 +1,39 @@
+name: mm-p4
+services:
+  mattermost:
+    image: ${MM9_IMAGE:-mattermost/mattermost-team-edition:9.5.0}
+    ports: ["127.0.0.1:8065:8065"]
+    environment:
+      MM_SQLSETTINGS_DRIVERNAME: mysql
+      MM_SQLSETTINGS_DATASOURCE: "mmuser:${DB_MYSQL_USER_PASSWORD:?}@tcp(mattermost-mysql:3306)/mattermost?charset=utf8mb4&readTimeout=60s&writeTimeout=60s&multiStatements=true"
+      MM_SERVICESETTINGS_SITEURL: http://localhost:8065
+      MM_PLUGINSETTINGS_ENABLE: "false"
+      MM_LOGSETTINGS_ENABLEFILE: "false"
+      MM_LOGSETTINGS_ENABLEDIAGNOSTICS: "false"
+      MM_SERVICESETTINGS_ENABLEONBOARDINGFLOW: "false"
+      MM_TEAMSETTINGS_ENABLEOPENSERVER: "false"
+      MM_SERVICESETTINGS_ENABLELOCALMODE: "true"
+    volumes: [mattermost_data:/mattermost/data]
+    depends_on:
+      mattermost-mysql:
+        condition: service_healthy
+  mattermost-mysql:
+    image: ${MYSQL_IMAGE:-mysql:8.0}
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_MYSQL_ROOT_PASSWORD:?}
+      MYSQL_DATABASE: mattermost
+      MYSQL_USER: mmuser
+      MYSQL_PASSWORD: ${DB_MYSQL_USER_PASSWORD:?}
+    command: ["--default-authentication-plugin=mysql_native_password", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_general_ci", "--skip-log-bin", "--innodb-redo-log-capacity=32M"]
+    volumes: [mysql_data:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h127.0.0.1 -ummuser -D mattermost -e 'SELECT 1'"]
+      interval: 3s
+      timeout: 5s
+      retries: 50
+networks:
+  default:
+    driver: bridge
+volumes:
+  mattermost_data:
+  mysql_data:
