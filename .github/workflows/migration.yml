@@ -54,3 +54,13 @@ jobs:
           after=$(sha256sum "$dir"/mattermost_mysql_backup_*.sql.gz "$dir/.migration_completed" "$dir/loader.log")
           test "$before" = "$after"
           echo "PASS: backup, marker and pgloader log unchanged"
+      - name: Summarize verified deployment
+        shell: bash
+        run: |
+          {
+            echo "## Mattermost 12.0.1 · PostgreSQL 15"
+            echo '~~~text'
+            grep -E 'SKIP backup|HTTP 200|PASS:|PostgreSQL [0-9]|MySQL container absent' "$RUNNER_TEMP/mm-repeat.log"
+            echo '~~~'
+            echo 'SHA-256 совпадает для резервной копии, маркера и журнала pgloader.'
+          } >> "$GITHUB_STEP_SUMMARY"
